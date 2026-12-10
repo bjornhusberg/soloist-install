@@ -1,22 +1,29 @@
 #!/bin/bash
 # Installs or updates Soloist and its systemd service on a 64-bit Raspberry Pi OS.
 #
-# Usage:  sudo ./install-soloist.sh <api_key> [service-name]
-# Re-run the same command to update. The service name defaults to the hostname, capitalised (raspi -> Raspi).
+# Usage:  sudo ./install-soloist.sh [service-name]
+# The script asks for the API key. Re-run it to update. The service name defaults to the hostname,
+# capitalised (raspi -> Raspi).
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
-  echo "Run as root, e.g. sudo $0 <api_key>" >&2
+  echo "Run as root, e.g. sudo $0" >&2
   exit 1
 fi
 
-API_KEY=${1:-}
-if [ -z "$API_KEY" ]; then
-  echo "Usage: sudo $0 <api_key> [service-name]" >&2
+if [ ! -t 0 ]; then
+  echo "Run this from an interactive terminal, so the API key can be typed in." >&2
   exit 1
 fi
+read -rsp "Soloist API key: " API_KEY
+echo
+if [ -z "$API_KEY" ]; then
+  echo "No API key entered." >&2
+  exit 1
+fi
+
 HOST_NAME=$(hostname)
-SERVICE_NAME=${2:-${HOST_NAME^}}  # hostname with the first letter capitalised
+SERVICE_NAME=${1:-${HOST_NAME^}}  # hostname with the first letter capitalised
 
 AUDIO_DEVICE="iec958:CARD=Device,DEV=0"
 DOWNLOAD_URL=https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz
