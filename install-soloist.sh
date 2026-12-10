@@ -54,6 +54,11 @@ else
 fi
 install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0750 "$SERVICE_HOME"
 
+# Soloist needs a session bus and runtime directory for audio, as a logged-in user has. Lingering gives the
+# service user a persistent session (/run/user/<uid>) without logging in.
+loginctl enable-linger "$SERVICE_USER"
+SERVICE_UID=$(id -u "$SERVICE_USER")
+
 # Stop the running service before replacing the binary (fine if it isn't installed yet).
 systemctl stop soloist.service 2>/dev/null || true
 
@@ -66,12 +71,14 @@ install -d -m 0755 "$ENV_DIR"
 cat > "$UNIT_PATH" <<EOF
 [Unit]
 Description=Soloist
-After=network-online.target sound.target
-Wants=network-online.target
+After=network-online.target sound.target user@$SERVICE_UID.service
+Wants=network-online.target user@$SERVICE_UID.service
 
 [Service]
 User=$SERVICE_USER
 SupplementaryGroups=audio
+Environment=XDG_RUNTIME_DIR=/run/user/$SERVICE_UID
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$SERVICE_UID/bus
 EnvironmentFile=$ENV_FILE
 ExecStart=$BIN_PATH -n \${SOLOIST_NAME} -k \${SOLOIST_API_KEY} -d "$AUDIO_DEVICE"
 Restart=on-failure
